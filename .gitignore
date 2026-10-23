@@ -1,0 +1,30 @@
+# Local practice workspaces and test runs
+/attempts/
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+**/bin/
+**/obj/
+**/TestResults/
+*.trx
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.pfx
+*.p12
+*.pem
+.aws/
+
+# Editor and OS files
+.DS_Store
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
