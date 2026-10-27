@@ -1,10 +1,14 @@
 using System.Text;
 using System.Text.Json;
 using WithAI.Api.Contracts;
+using WithAI.Api.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace WithAI.Api.Services;
 
-public sealed class AttemptService(IWebHostEnvironment environment)
+public sealed class AttemptService(
+    IWebHostEnvironment environment,
+    ApplicationDbContext db)
 {
     public const int MaxFileContentBytes = 1024 * 1024;
 
@@ -18,6 +22,7 @@ public sealed class AttemptService(IWebHostEnvironment environment)
 
     public async Task<AttemptResponse> CreateAsync(
         CreateAttemptRequest request,
+        string userId,
         CancellationToken cancellationToken)
     {
         // Only this variant has a runnable starter so far.
@@ -89,6 +94,17 @@ public sealed class AttemptService(IWebHostEnvironment environment)
                 metadata,
                 cancellationToken);
 
+            db.PracticeAttempts.Add(new PracticeAttempt
+            {
+                Id = attempt.Id,
+                UserId = userId,
+                ProblemId = attempt.ProblemId,
+                Framework = attempt.Framework,
+                CreatedAt = attempt.CreatedAt,
+                UpdatedAt = attempt.CreatedAt
+            });
+
+            await db.SaveChangesAsync(cancellationToken);
             return attempt;
         }
         catch
@@ -245,23 +261,82 @@ public sealed class AttemptService(IWebHostEnvironment environment)
     public async Task<AttemptResponse?> GetAsync(
     Guid id,
     CancellationToken cancellationToken)
-{
-    var metadataPath = Path.Combine(
-        projectRoot,
-        "attempts",
-        id.ToString(),
-        "attempt.json");
-
-    if (!File.Exists(metadataPath))
     {
-        return null;
+        var metadataPath = Path.Combine(
+            projectRoot,
+            "attempts",
+            id.ToString(),
+            "attempt.json");
+
+        if (!File.Exists(metadataPath))
+        {
+            return null;
+        }
+
+        var json = await File.ReadAllTextAsync(
+            metadataPath,
+            cancellationToken);
+
+        return JsonSerializer.Deserialize<AttemptResponse>(json)
+            ?? throw new InvalidDataException("Invalid attempt metadata.");
     }
 
-    var json = await File.ReadAllTextAsync(
-        metadataPath,
-        cancellationToken);
-
-    return JsonSerializer.Deserialize<AttemptResponse>(json)
-        ?? throw new InvalidDataException("Invalid attempt metadata.");
+    public async Task<AttemptResponse?> GetOwnedAsync(
+    Guid id,
+    string userId,
+    CancellationToken cancellationToken)
+{
+    return await db.PracticeAttempts
+        .AsNoTracking()
+        .Where(attempt =>
+            attempt.Id == id &&
+            attempt.UserId == userId)
+        .Select(attempt => new AttemptResponse(
+            attempt.Id,
+            attempt.ProblemId,
+            attempt.Framework,
+            attempt.CreatedAt))
+        .SingleOrDefaultAsync(cancellationToken);
 }
+
+    public async Task<IReadOnlyList<AttemptResponse>> GetLatestPerProblemOwnedAsync(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        return await db.PracticeAttempts
+            .AsNoTracking()
+            .Where(attempt => attempt.UserId == userId)
+            .GroupBy(attempt => attempt.ProblemId)
+            .Select(group => group
+                .OrderByDescending(attempt => attempt.CreatedAt)
+                .ThenByDescending(attempt => attempt.Id)
+                .Select(attempt => new AttemptResponse(
+                    attempt.Id,
+                    attempt.ProblemId,
+                    attempt.Framework,
+                    attempt.CreatedAt))
+                .First())
+            .ToListAsync(cancellationToken);
+    }
+
+    // Resume uses the newest created attempt, independent of its framework.
+    public async Task<AttemptResponse?> GetLatestOwnedAsync(
+        string problemId,
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        return await db.PracticeAttempts
+            .AsNoTracking()
+            .Where(attempt =>
+                attempt.ProblemId == problemId &&
+                attempt.UserId == userId)
+            .OrderByDescending(attempt => attempt.CreatedAt)
+            .ThenByDescending(attempt => attempt.Id)
+            .Select(attempt => new AttemptResponse(
+                attempt.Id,
+                attempt.ProblemId,
+                attempt.Framework,
+                attempt.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

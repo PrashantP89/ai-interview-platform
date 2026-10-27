@@ -154,7 +154,7 @@ public sealed class DockerTestRunner(
             throw new InvalidDataException("Inconsistent test counters.");
 
         var statusFromReport = failed > 0 ? "Failed" : exitCode != 0 ? "RunnerError" : total == 0 ? "NoTests" : "Passed";
-        return new(runId, attemptId, statusFromReport, passed, failed, total, output);
+        return new(runId, attemptId, statusFromReport, passed, failed, total, output, TrxTestResults.Read(document));
     }
 
     private static Process CreateDockerProcess(IEnumerable<string> arguments)

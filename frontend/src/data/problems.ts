@@ -5,11 +5,13 @@ export type Problem = {
   category: 'Backend' | 'Full-stack'
   recommendedMinutes: number
   frameworks: string[]
+  availableFrameworks?: string[]
 }
 
 export const problems: Problem[] = [
   {
     id: 'orders-api',
+    availableFrameworks: ['ASP.NET Core'],
     title: 'Fix the Orders API',
     description:
       'Debug a failing endpoint and add the tests that prove your fix.',
@@ -22,7 +24,7 @@ export const problems: Problem[] = [
     title: 'Duplicate payment requests',
     description:
       'Handle repeated requests without creating duplicate payments.',
-    category: 'Backend',
+    category: 'Full-stack',
     recommendedMinutes: 45,
     frameworks: ['Node.js', 'Django', 'ASP.NET Core'],
   },
@@ -31,7 +33,7 @@ export const problems: Problem[] = [
     title: 'Improve product search',
     description:
       'Find the bottleneck and introduce reliable pagination.',
-    category: 'Backend',
+    category: 'Full-stack',
     recommendedMinutes: 45,
     frameworks: ['Node.js', 'Django', 'ASP.NET Core'],
   },

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Spinner } from '@fluentui/react-components'
 import { runAttemptTests } from '../api/attempts'
+import { TestCaseList } from './TestCaseList'
 import type { TestRunResponse } from '../api/attempts'
 
 type TestResultsPanelProps = {
@@ -22,6 +23,7 @@ const statusLabels: Record<TestRunResponse['status'], string> = {
 
 export function TestResultsPanel({ attemptId, hasUnsavedWork, savedRevision }: TestResultsPanelProps) {
   const [isRunning, setIsRunning] = useState(false)
+  const [outputOpen, setOutputOpen] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ data: TestRunResponse; revision: number } | null>(null)
   const requestRef = useRef<AbortController | null>(null)
@@ -40,6 +42,7 @@ export function TestResultsPanel({ attemptId, hasUnsavedWork, savedRevision }: T
       if (!controller.signal.aborted) {
         if (data.attemptId !== attemptId) throw new Error('Unexpected attempt in test response.')
         setResult({ data, revision: revisionAtStart })
+        setOutputOpen(!data.tests?.length)
       }
     } catch (exception) {
       if (!controller.signal.aborted) {
@@ -73,13 +76,19 @@ export function TestResultsPanel({ attemptId, hasUnsavedWork, savedRevision }: T
           </p>
           {isOutdated && <p className="test-results-outdated">Code has changed since this run. Save and run tests again for current results.</p>}
           {result.data.passed !== null && result.data.failed !== null && result.data.total !== null && (
-            <p>{result.data.passed} passed · {result.data.failed} failed · {result.data.total} total</p>
+            <div className="test-counts" aria-label="Test counts">
+              <span className="test-count-passed"><span aria-hidden="true">✓</span> {result.data.passed} passed</span>
+              <span className="test-count-failed"><span aria-hidden="true">✕</span> {result.data.failed} failed</span>
+              <span className="test-count-total">{result.data.total} total</span>
+            </div>
           )}
           <p className="test-run-note">Results apply to the saved-file snapshot taken for this run.</p>
-          <details open>
-            <summary>Build and test output</summary>
-            <pre tabIndex={0} aria-label="Build and test output">{result.data.output || 'No output was returned.'}</pre>
-          </details>
+          {!!result.data.tests?.length && <TestCaseList key={result.data.id} tests={result.data.tests} />}
+          <Button className="test-output-label" appearance="subtle" aria-expanded={outputOpen}
+            aria-controls="test-output-log" onClick={() => setOutputOpen((open) => !open)}>
+            {outputOpen ? '▾' : '▸'} Full runner output
+          </Button>
+          {outputOpen && <pre id="test-output-log" tabIndex={0} aria-label="Build and test output">{result.data.output || 'No output was returned.'}</pre>}
         </div>
       )}
     </section>

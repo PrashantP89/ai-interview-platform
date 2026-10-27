@@ -21,12 +21,26 @@ monaco.editor.defineTheme('with-ai-dark', {
   inherit: true,
   rules: [],
   colors: {
-    'editor.background': '#202835',
-    'editor.foreground': '#e2e7ef',
-    'editorLineNumber.foreground': '#78869a',
-    'editorLineNumber.activeForeground': '#e2e7ef',
-    'editor.selectionBackground': '#344268',
-    'editor.lineHighlightBackground': '#293545',
+    'editor.background': '#1e1e1e',
+    'editor.foreground': '#d4d4d4',
+    'editorLineNumber.foreground': '#858585',
+    'editorLineNumber.activeForeground': '#d4d4d4',
+    'editor.selectionBackground': '#264f78',
+    'editor.lineHighlightBackground': '#2a2d2e',
+  },
+})
+
+monaco.editor.defineTheme('with-ai-light', {
+  base: 'vs',
+  inherit: true,
+  rules: [],
+  colors: {
+    'editor.background': '#ffffff',
+    'editor.foreground': '#333333',
+    'editorLineNumber.foreground': '#6e7681',
+    'editorLineNumber.activeForeground': '#333333',
+    'editor.selectionBackground': '#add6ff',
+    'editor.lineHighlightBackground': '#f3f3f3',
   },
 })
 

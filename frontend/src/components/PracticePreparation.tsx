@@ -1,13 +1,10 @@
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { problems } from "../data/problems";
-import { WorkspacePreparation } from "./WorkspacePreparation";
 import { getCatalogReturnTo } from "../catalogNavigation";
-import { AttemptPreparation } from "./AttemptPreparation";
 
 export function PracticePreparation() {
   const { problemId } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const problem = problems.find((item) => item.id === problemId);
   const framework = searchParams.get("framework");
   const attemptId = searchParams.get("attemptId");
@@ -33,26 +30,9 @@ export function PracticePreparation() {
       );
     }
 
-    return (
-      <AttemptPreparation
-        key={`${attemptId}:${problem.id}:${framework}`}
-        attemptId={attemptId}
-        problemId={problem.id}
-        framework={framework}
-        returnTo={returnTo}
-      />
-    );
+    const query = new URLSearchParams({ attemptId, framework, returnTo });
+    return <Navigate to={`/practice/${problem.id}/workspace?${query}`} replace />;
   }
-  return (
-    <>
-      <WorkspacePreparation
-        problem={problem}
-        framework={framework}
-        onBack={() => {
-          const query = new URLSearchParams({ framework, returnTo });
-          navigate(`/practice/${problem.id}/setup?${query}`);
-        }}
-      />
-    </>
-  );
+  const query = new URLSearchParams({ framework, returnTo });
+  return <Navigate to={`/practice/${problem.id}/setup?${query}`} replace />;
 }

@@ -5,6 +5,8 @@ export type Challenge = {
   summary: string
   requirements: string[]
   acceptanceCriteria: string[]
+  example?: string
+  notes?: string[]
 }
 
 export const ordersApiChallenge: Challenge = {
@@ -25,5 +27,20 @@ export const ordersApiChallenge: Challenge = {
     'A missing product returns HTTP 404.',
     'A valid order returns HTTP 201 and the created order.',
     'Rejected requests do not create an order.',
+  ],
+  example: `POST /api/orders
+Content-Type: application/json
+
+{ "productId": 1, "quantity": 0 }
+
+Expected: HTTP 400; no order is created.
+
+{ "productId": 1, "quantity": 2 }
+
+Expected: HTTP 201 with the created order.`,
+  notes: [
+    'Products 1 and 2 exist in the exercise’s in-memory catalog.',
+    'Keep storage in memory. A database is not required.',
+    'Idempotency is an optional improvement, not a requirement for this task.',
   ],
 }

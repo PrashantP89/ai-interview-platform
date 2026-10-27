@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using WithAI.Api.Contracts;
 using WithAI.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace WithAI.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/attempts")]
 public sealed class AttemptsController(
@@ -12,11 +15,56 @@ public sealed class AttemptsController(
     IWebHostEnvironment environment)
     : ControllerBase
 {
+    [HttpGet("latest-per-problem")]
+    public async Task<ActionResult<IReadOnlyList<AttemptResponse>>> LatestPerProblem(
+        CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await attempts.GetLatestPerProblemOwnedAsync(
+            userId, cancellationToken);
+
+        return Ok(result);
+    }
+
+    [HttpGet("latest")]
+    public async Task<ActionResult<LatestAttemptResponse>> Latest(
+        [FromQuery] string problemId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(problemId))
+        {
+            return BadRequest("A problem ID is required.");
+        }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var attempt = await attempts.GetLatestOwnedAsync(
+            problemId, userId, cancellationToken);
+
+        return Ok(new LatestAttemptResponse(attempt));
+    }
+
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<AttemptResponse>> Create(
         CreateAttemptRequest request,
         CancellationToken cancellationToken)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
         if (string.IsNullOrWhiteSpace(request.ProblemId) ||
             string.IsNullOrWhiteSpace(request.Framework))
         {
@@ -32,11 +80,12 @@ public sealed class AttemptsController(
         {
             var attempt = await attempts.CreateAsync(
                 request,
+                userId,
                 cancellationToken);
-          return CreatedAtAction(
-                nameof(Get),
-                new { id = attempt.Id },
-                attempt);
+            return CreatedAtAction(
+                  nameof(Get),
+                  new { id = attempt.Id },
+                  attempt);
         }
         catch (ArgumentException)
         {
@@ -54,6 +103,10 @@ public sealed class AttemptsController(
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await OwnsAttemptAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
         var files = await attempts.GetFilesAsync(id, cancellationToken);
         if (files is null)
         {
@@ -69,6 +122,10 @@ public sealed class AttemptsController(
         [FromQuery] string path,
         CancellationToken cancellationToken)
     {
+        if (!await OwnsAttemptAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
         if (string.IsNullOrWhiteSpace(path))
         {
             return BadRequest("A file path is required.");
@@ -90,6 +147,10 @@ public sealed class AttemptsController(
         SaveAttemptFileRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await OwnsAttemptAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
         if (string.IsNullOrWhiteSpace(request.Path) || request.Content is null)
         {
             return BadRequest("Path and Content are required. Empty file content is allowed.");
@@ -113,6 +174,10 @@ public sealed class AttemptsController(
     [HttpPost("{id:guid}/test-runs")]
     public async Task<ActionResult<TestRunResponse>> RunTests(Guid id, CancellationToken cancellationToken)
     {
+        if (!await OwnsAttemptAsync(id, cancellationToken))
+        {
+            return NotFound();
+        }
         // This local Docker runner is not a public multi-user execution service.
         if (!environment.IsDevelopment()) return NotFound();
         var result = await testRunner.RunAsync(id, cancellationToken);
@@ -121,12 +186,23 @@ public sealed class AttemptsController(
         return Ok(result);
     }
 
+    [Authorize]
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<AttemptResponse>> Get(
-    Guid id,
-    CancellationToken cancellationToken)
+      Guid id,
+      CancellationToken cancellationToken)
     {
-        var attempt = await attempts.GetAsync(id, cancellationToken);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var attempt = await attempts.GetOwnedAsync(
+            id,
+            userId,
+            cancellationToken);
 
         if (attempt is null)
         {
@@ -134,5 +210,23 @@ public sealed class AttemptsController(
         }
 
         return Ok(attempt);
+    }
+    private async Task<bool> OwnsAttemptAsync(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        var attempt = await attempts.GetOwnedAsync(
+            id,
+            userId,
+            cancellationToken);
+
+        return attempt is not null;
     }
 }

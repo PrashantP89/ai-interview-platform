@@ -1,18 +1,22 @@
-import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router'
+import { Link, useBeforeUnload, useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { ordersApiChallenge } from '../data/ordersApiChallenge'
 import { TaskPanel } from './TaskPanel'
 import { getCatalogReturnTo } from '../catalogNavigation'
 import { useCallback, useEffect, useState } from 'react'
 import { getAttempt } from '../api/attempts'
 import type { AttemptResponse } from '../api/attempts'
-import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Spinner } from '@fluentui/react-components'
+import { Badge, Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Popover, PopoverSurface, PopoverTrigger, Spinner, Tab, TabList } from '@fluentui/react-components'
+import { ChevronLeftRegular, InfoRegular } from '@fluentui/react-icons'
 import { RepositoryExplorer } from './RepositoryExplorer'
 import { FileViewer } from './FileViewer'
 import type { FileStatus } from './FileViewer'
 import { EditorTabs } from './EditorTabs'
 import { TestResultsPanel } from './TestResultsPanel'
+import { SplitPane } from './SplitPane'
+import {AssistantPanel} from './AssistantPanel'
 
 export function PracticeWorkspace({ isDark }: { isDark: boolean }) {
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const attemptId = searchParams.get('attemptId')
 
@@ -23,6 +27,7 @@ const [openPaths, setOpenPaths] = useState<string[]>([])
 const [fileStatuses, setFileStatuses] = useState<Record<string, FileStatus>>({})
 const [pendingClosePath, setPendingClosePath] = useState<string | null>(null)
 const [savedRevision, setSavedRevision] = useState(0)
+const [sidebarTab, setSidebarTab] = useState<'question' | 'explorer'>('question')
 const markFileSaved = useCallback(() => setSavedRevision((revision) => revision + 1), [])
 const hasPendingSave = Object.values(fileStatuses).some((status) => status.isSaving)
 const hasUnsavedWork = Object.values(fileStatuses).some((status) => status.isDirty || status.isSaving)
@@ -131,28 +136,51 @@ useEffect(() => {
   return (
     <section className="practice-workspace" aria-labelledby="workspace-heading">
       <div className="workspace-toolbar">
-        <Link to={returnTo}>← Practice</Link>
-        <h1 id="workspace-heading">Orders API</h1>
-        <span>ASP.NET Core</span>
-        <span className="workspace-readonly">Manual save</span>
+        <Button className="workspace-back-button" appearance="subtle" size="small" icon={<ChevronLeftRegular />} onClick={() => navigate(returnTo)}>Problems</Button>
+        <Popover>
+          <PopoverTrigger disableButtonEnhancement>
+            <Button appearance="subtle" size="small" icon={<InfoRegular />} className="workspace-preview-info">Local preview</Button>
+          </PopoverTrigger>
+          <PopoverSurface className="workspace-preview-details">
+            <strong>Local practice workspace</strong>
+            <p>Save your changes before running tests. Autosave is off.</p>
+            <p>AI assistance is available in Ask mode. Your practice timer has not started.</p>
+          </PopoverSurface>
+        </Popover>
+        <div className="workspace-title-row">
+          <h1 id="workspace-heading">Fix the Orders API</h1>
+          <Badge appearance="tint" color="subtle">ASP.NET Core</Badge>
+        </div>
       </div>
 
-      <p className="workspace-notice">
-        Local preview · Save changes, then run tests in Docker. AI assistance is not
-        connected. Autosave is off. Your practice timer has not started.
-      </p>
-
-      <div className="workspace-layout">
+      <SplitPane className="workspace-layout" direction="horizontal" storageKey="workspace-explorer-width" initial={20} label="Resize question and explorer panel">
         <aside className="workspace-sidebar" aria-label="Repository and instructions">
-          <RepositoryExplorer key={attempt.id} attemptId={attempt.id}
-            selectedPath={selectedPath} onSelectFile={openFile} />
-          <details className="workspace-instructions">
-            <summary>Task instructions</summary>
+          <TabList selectedValue={sidebarTab} onTabSelect={(_event, data) => {
+            if (data.value === 'question' || data.value === 'explorer') setSidebarTab(data.value)
+          }} aria-label="Workspace left panel" className="workspace-sidebar-tabs">
+            <Tab id="question-tab" value="question" aria-controls="question-panel">Question</Tab>
+            <Tab id="explorer-tab" value="explorer" aria-controls="explorer-panel">Explorer</Tab>
+          </TabList>
+          <div id="question-panel" role="tabpanel" aria-labelledby="question-tab"
+            hidden={sidebarTab !== 'question'} className="workspace-sidebar-panel" tabIndex={0}>
             <TaskPanel challenge={ordersApiChallenge} />
-          </details>
+          </div>
+          <div id="explorer-panel" role="tabpanel" aria-labelledby="explorer-tab"
+            hidden={sidebarTab !== 'explorer'} className="workspace-sidebar-panel" tabIndex={0}>
+            <RepositoryExplorer key={attempt.id} attemptId={attempt.id}
+              selectedPath={selectedPath} onSelectFile={openFile} />
+          </div>
         </aside>
-
+        <SplitPane
+          className="workspace-assistant-split"
+          direction="horizontal"
+          storageKey="workspace-assistant-width"
+          initial={70}
+          label="Resize editor and assistant"
+        >
         <div className="workspace-editor">
+          <SplitPane className="workspace-editor-split" direction="vertical" storageKey="workspace-editor-height" initial={78} label="Resize editor and test output">
+          <div className="workspace-editor-main">
           {openPaths.length > 0 && (
             <EditorTabs paths={openPaths} selectedPath={selectedPath}
               onSelect={setSelectedPath} onClose={closeFile} statuses={fileStatuses} />
@@ -171,10 +199,18 @@ useEffect(() => {
               <p>Open a file from the explorer. Your open files will appear as tabs here.</p>
             </section>
           )}
+          </div>
           <TestResultsPanel key={attempt.id} attemptId={attempt.id}
             hasUnsavedWork={hasUnsavedWork} savedRevision={savedRevision} />
+          </SplitPane>
         </div>
-      </div>
+          <AssistantPanel
+            key={attempt.id}
+            attemptId={attempt.id}
+            selectedPath={selectedPath}
+          />
+        </SplitPane>
+      </SplitPane>
       <Dialog open={pendingClosePath !== null && blocker.state !== 'blocked'}
         onOpenChange={(_event, data) => { if (!data.open) setPendingClosePath(null) }}>
         <DialogSurface>

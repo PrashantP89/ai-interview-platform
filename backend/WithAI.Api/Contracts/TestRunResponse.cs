@@ -7,4 +7,5 @@ public sealed record TestRunResponse(
     int? Passed,
     int? Failed,
     int? Total,
-    string Output);
+    string Output,
+    IReadOnlyList<TestCaseResult>? Tests = null);

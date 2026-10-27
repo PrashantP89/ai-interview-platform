@@ -1,7 +1,10 @@
 import type { Problem } from "../data/problems";
 import { problems } from "../data/problems";
 import { ProblemCard } from "./ProblemCard";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState } from 'react'
+import { getLatestAttemptsPerProblem } from '../api/attempts'
+import type { AttemptResponse } from '../api/attempts'
 import {
   Button,
   Dropdown,
@@ -10,11 +13,47 @@ import {
 } from '@fluentui/react-components'
 const frameworkOptions = [...new Set(problems.flatMap((problem) => problem.frameworks))]
 type PracticeCatalogProps = {
+  userId: string | null;
   onChooseFramework: (problem: Problem) => void;
 };
 
-export function PracticeCatalog({ onChooseFramework }: PracticeCatalogProps) {
+export function PracticeCatalog({ onChooseFramework, userId }: PracticeCatalogProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate()
+  const [savedAttempts, setSavedAttempts] = useState<{
+    userId: string
+    attempts: AttemptResponse[]
+    error: string | null
+  } | null>(null)
+
+  useEffect(() => {
+    if (!userId) return
+    const controller = new AbortController()
+
+    getLatestAttemptsPerProblem(controller.signal)
+      .then((attempts) => {
+        if (!controller.signal.aborted) {
+          setSavedAttempts({ userId, attempts, error: null })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setSavedAttempts({
+            userId,
+            attempts: [],
+            error: 'Could not load saved attempts. Check the backend and reload.',
+          })
+        }
+      })
+
+    return () => controller.abort()
+  }, [userId])
+
+  const currentSaved = userId && savedAttempts?.userId === userId
+    ? savedAttempts : null
+  const attemptsByProblem = new Map(
+    (currentSaved?.attempts ?? []).map((attempt) => [attempt.problemId, attempt]),
+  )
   const query = searchParams.get('q') ?? '';
   const requestedTaskType = searchParams.get('type');
   const taskType = requestedTaskType === 'Backend' || requestedTaskType === 'Full-stack'
@@ -117,12 +156,25 @@ export function PracticeCatalog({ onChooseFramework }: PracticeCatalogProps) {
         </Button>
       )}
 
+      {userId && !currentSaved && <p role="status">Checking saved practice…</p>}
+      {currentSaved?.error && <p role="alert">{currentSaved.error}</p>}
+
       <div className="problem-list">
         {visibleProblems.map((problem) => (
           <ProblemCard
             key={problem.id}
             problem={problem}
             onChooseFramework={onChooseFramework}
+            resumeAttempt={attemptsByProblem.get(problem.id)}
+            onResume={(attempt) => {
+              const filters = searchParams.toString()
+              const query = new URLSearchParams({
+                attemptId: attempt.id,
+                framework: attempt.framework,
+                returnTo: filters ? `/practice?${filters}` : '/practice',
+              })
+              navigate(`/practice/${encodeURIComponent(attempt.problemId)}/workspace?${query}`)
+            }}
           />
         ))}
       </div>
@@ -137,7 +189,7 @@ export function PracticeCatalog({ onChooseFramework }: PracticeCatalogProps) {
         </div>
       )}
 
-      <small>Catalog preview · Sample content</small>
+      <small>More practice workspaces are on the way.</small>
     </section>
   );
 }

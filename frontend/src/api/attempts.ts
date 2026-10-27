@@ -14,6 +14,31 @@ export type AttemptResponse = {
  
 }
 
+export type LatestAttemptResponse = {
+  attempt: AttemptResponse | null
+}
+
+export function getLatestAttemptsPerProblem(
+  signal?: AbortSignal,
+): Promise<AttemptResponse[]> {
+  return apiRequest<AttemptResponse[]>(
+    '/api/attempts/latest-per-problem',
+    { cache: 'no-store', signal },
+  )
+}
+
+export function getLatestAttempt(
+  problemId: string,
+  signal?: AbortSignal,
+): Promise<LatestAttemptResponse> {
+  const query = new URLSearchParams({ problemId })
+
+  return apiRequest<LatestAttemptResponse>(
+    `/api/attempts/latest?${query}`,
+    { cache: 'no-store', signal },
+  )
+}
+
 export function createAttempt(request: CreateAttemptRequest): Promise<AttemptResponse> {
     return apiRequest<AttemptResponse>('/api/attempts', {
         method: 'POST',
@@ -37,6 +62,17 @@ export type AttemptFileResponse = {
   path: string
 }
 
+export type TestCaseResult = {
+  id: string
+  name: string
+  outcome: string
+  durationMilliseconds: number | null
+  errorMessage: string | null
+  stackTrace: string | null
+  sourceFile: string | null
+  sourceLine: number | null
+}
+
 export type TestRunResponse = {
   id: string
   attemptId: string
@@ -45,6 +81,7 @@ export type TestRunResponse = {
   failed: number | null
   total: number | null
   output: string
+  tests?: TestCaseResult[] | null
 }
 
 export function runAttemptTests(id: string, signal?: AbortSignal): Promise<TestRunResponse> {

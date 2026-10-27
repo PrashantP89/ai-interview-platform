@@ -79,22 +79,24 @@ export function FileViewer({ attemptId, path, isDark, onStatusChange, onSaved }:
 
   return (
     <section className="file-viewer" aria-labelledby={headingId}>
+      <div className="file-save-toolbar">
       <h2 id={headingId}>{path}</h2>
       {file && (
-        <div className="file-save-toolbar">
+        <>
           <Button appearance="primary" disabled={!isDirty || isSaving} onClick={handleSave}>
             {isSaving ? 'Saving…' : 'Save'}
           </Button>
           <span role="status">{isSaving ? 'Saving file…' : isDirty ? 'Unsaved changes' : 'No unsaved changes'}</span>
-          <span className="file-readonly-note">Manual save · Autosave off</span>
-        </div>
+        </>
       )}
+      </div>
       {saveError && <p role="alert">{saveError}</p>}
       {error ? <p role="alert">{error}</p> : file === null ? (
         <Spinner label="Loading file…" />
       ) : (
         <Editor
-          height="600px"
+          height="100%"
+          wrapperProps={{ className: 'monaco-host' }}
           path={`${attemptId}/${path}`}
           language={getLanguage(path)}
           value={draft}
@@ -104,16 +106,20 @@ export function FileViewer({ attemptId, path, isDark, onStatusChange, onSaved }:
             setSaveError(null)
             onStatusChange(path, { isDirty: next !== file.content, isSaving: savingRef.current })
           }}
-          theme={isDark ? 'with-ai-dark' : 'vs'}
+          theme={isDark ? 'with-ai-dark' : 'with-ai-light'}
           loading={<Spinner label="Loading editor…" />}
           options={{
             readOnly: isSaving,
             automaticLayout: true,
             minimap: { enabled: false },
+            fontFamily: 'Menlo, Monaco, Consolas, "Courier New", monospace',
             fontSize: 14,
+            lineHeight: 21,
+            fontWeight: '500',
+            fontLigatures: false,
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
-            padding: { top: 16 },
+            padding: { top: 8 },
             tabSize: 4,
             ariaLabel: `Contents of ${path}`,
           }}

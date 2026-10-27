@@ -17,7 +17,7 @@ export function PracticeSetup() {
   const selectedFramework =
     requestedFramework && problem?.frameworks.includes(requestedFramework)
       ? requestedFramework
-      : (problem?.frameworks[0] ?? "");
+      : (problem?.availableFrameworks?.[0] ?? problem?.frameworks[0] ?? "");
 
   const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -52,10 +52,11 @@ export function PracticeSetup() {
 
         setStartError(null);
 
-        // Other variants still use the existing preview flow.
+        // Only the connected repository can create a runnable workspace.
         if (problem.id !== "orders-api" || framework !== "ASP.NET Core") {
-          const query = new URLSearchParams({ framework, returnTo });
-          navigate(`/practice/${problem.id}/prepare?${query}`);
+          setStartError(
+            "This practice workspace is not available yet. You can currently practice Fix the Orders API with ASP.NET Core.",
+          );
           return;
         }
 
@@ -73,7 +74,7 @@ export function PracticeSetup() {
             attemptId: attempt.id,
           });
 
-          navigate(`/practice/${problem.id}/prepare?${query}`);
+          navigate(`/practice/${problem.id}/workspace?${query}`);
         } catch {
           setStartError(
             "Could not create your practice attempt. Check that the backend is running and try again.",
